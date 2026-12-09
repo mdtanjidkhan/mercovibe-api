@@ -1,0 +1,21 @@
+import rateLimit from "express-rate-limit";
+
+const limitMessage = (message) => ({ success: false, message });
+
+// পুরো API এর জন্য
+export const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limitMessage("Too many requests, please try again later."),
+});
+
+// Login/Signup এর জন্য (Task 03 এ ব্যবহার হবে)
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limitMessage("Too many attempts, please try again after 15 minutes."),
+});
