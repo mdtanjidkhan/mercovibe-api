@@ -4,20 +4,36 @@ import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
+import { toNodeHandler } from "better-auth/node";
 import { env } from "./config/env.js";
-import { apiLimiter } from "./middlewares/rateLimiter.js";
+import { auth } from "./modules/auth/auth.js";
+import userRoutes from "./modules/users/user.routes.js";
+import { apiLimiter, authLimiter } from "./middlewares/rateLimiter.js";
 import { notFound, errorHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: env.clientUrl, credentials: true }));
-app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
 if (env.nodeEnv === "development") app.use(morgan("dev"));
 
 app.use("/api", apiLimiter);
+app.use(
+  [
+    "/api/auth/sign-in",
+    "/api/auth/sign-up",
+    "/api/auth/request-password-reset",
+    "/api/auth/send-verification-email",
+  ],
+  authLimiter
+);
+
+// ⚠️ Better Auth handler অবশ্যই express.json() এর আগে থাকবে
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 app.get("/api/health", (req, res) => {
   const dbStates = ["disconnected", "connected", "connecting", "disconnecting"];
@@ -27,6 +43,8 @@ app.get("/api/health", (req, res) => {
     database: dbStates[mongoose.connection.readyState],
   });
 });
+
+app.use("/api/users", userRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -8,6 +8,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(5000),
   CLIENT_URL: z.string().url(),
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+  BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+  BETTER_AUTH_URL: z.string().url(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -23,4 +25,6 @@ export const env = {
   port: parsed.data.PORT,
   clientUrl: parsed.data.CLIENT_URL,
   mongodbUri: parsed.data.MONGODB_URI,
+  betterAuthSecret: parsed.data.BETTER_AUTH_SECRET,
+  betterAuthUrl: parsed.data.BETTER_AUTH_URL,
 };
