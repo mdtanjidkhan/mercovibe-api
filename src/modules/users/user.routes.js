@@ -10,7 +10,9 @@ router.get("/me", requireAuth, (req, res) => {
     name: req.user.name,
     email: req.user.email,
     role: req.user.role,
+    status: req.user.status,
     country: req.user.country,
+    permissions: Array.isArray(req.user.permissions) ? req.user.permissions : [],
   });
 });
 

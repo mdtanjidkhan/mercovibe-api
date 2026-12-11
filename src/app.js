@@ -1,4 +1,5 @@
 import express from "express";
+import devRoutes from "./modules/dev/dev.routes.js";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -45,6 +46,10 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/users", userRoutes);
+
+if (env.nodeEnv === "development") {
+  app.use("/api/dev", devRoutes);
+}
 
 app.use(notFound);
 app.use(errorHandler);

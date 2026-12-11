@@ -4,8 +4,13 @@ import { MongoClient } from "mongodb";
 import { env } from "../../config/env.js";
 import { sendEmail } from "../../utils/sendEmail.js";
 
-const client = new MongoClient(env.mongodbUri);
-const db = client.db();
+export const mongoClient = new MongoClient(env.mongodbUri);
+export const db = mongoClient.db(); // database নাম আসে MONGODB_URI থেকে
+
+const safeSend = (payload) =>
+  sendEmail(payload).catch((err) =>
+    console.error("Email send failed:", err.message)
+  );
 
 export const auth = betterAuth({
   baseURL: env.betterAuthUrl,
@@ -13,13 +18,13 @@ export const auth = betterAuth({
   trustedOrigins: [env.clientUrl],
   database: mongodbAdapter(db),
 
-  // Collection এর নাম আমাদের plan অনুযায়ী
   user: {
     modelName: "users",
     additionalFields: {
-      // input: false মানে Frontend থেকে এই মান পাঠানো যাবে না
+      // input: false = Frontend থেকে এই মান পাঠানো যাবে না
       role: { type: "string", required: false, defaultValue: "customer", input: false },
       status: { type: "string", required: false, defaultValue: "active", input: false },
+      permissions: { type: "string[]", required: false, defaultValue: [], input: false },
       country: { type: "string", required: true },
     },
   },
@@ -33,7 +38,7 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     requireEmailVerification: true,
     sendResetPassword: async ({ user, url }) => {
-      void sendEmail({
+      safeSend({
         to: user.email,
         subject: "Reset your password",
         text: `Hi ${user.name},\n\nReset your password using this link:\n${url}\n\nIf you did not request this, ignore this email.`,
@@ -45,7 +50,7 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     sendOnSignIn: true,
     sendVerificationEmail: async ({ user, url }) => {
-      void sendEmail({
+      safeSend({
         to: user.email,
         subject: "Verify your email",
         text: `Hi ${user.name},\n\nVerify your email using this link:\n${url}`,
