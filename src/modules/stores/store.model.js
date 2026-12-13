@@ -1,11 +1,13 @@
 import mongoose from "mongoose";
-
+import { imageSubSchema } from "../uploads/image.schema.js";
 const storeSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     description: { type: String, trim: true, maxlength: 1000, default: "" },
     contactEmail: { type: String, trim: true, lowercase: true, maxlength: 120, default: "" },
+     logo: { type: imageSubSchema, default: null },
+    banner: { type: imageSubSchema, default: null },
     // "platform" = Admin এর Official Store, "seller" = Seller এর Store (Task 15)
     ownerType: { type: String, enum: ["platform", "seller"], required: true },
     sellerId: { type: String, default: null },

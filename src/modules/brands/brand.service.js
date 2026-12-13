@@ -3,12 +3,13 @@ import { AppError } from "../../utils/AppError.js";
 import { slugify } from "../../utils/slugify.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
 import { buildPagination } from "../../utils/pagination.js";
-
+import { deleteImage } from "../uploads/upload.service.js";
 const serialize = (b) => ({
   id: b._id.toString(),
   name: b.name,
   slug: b.slug,
   description: b.description,
+  logo: b.logo?.url ? { url: b.logo.url, publicId: b.logo.publicId } : null,
   website: b.website,
   status: b.status,
   createdAt: b.createdAt,
@@ -42,6 +43,7 @@ export const listPublic = async () => {
     name: b.name,
     slug: b.slug,
     website: b.website,
+    logoUrl: b.logo?.url || null,
   }));
 };
 
@@ -58,14 +60,19 @@ export const update = async (id, data, userId) => {
   const brand = await Brand.findById(id);
   if (!brand) throw new AppError("Brand not found", 404);
 
+    const oldLogoId = brand.logo?.publicId;
   brand.set(data);
   brand.updatedBy = userId;
   await brand.save();
+  if (data.logo !== undefined && oldLogoId && oldLogoId !== data.logo?.publicId) {
+    await deleteImage(oldLogoId);
+  }
   return serialize(brand.toObject());
 };
 
 export const remove = async (id) => {
   // Task 09 এ এখানে "product আছে কিনা" যাচাই যোগ হবে
-  const deleted = await Brand.findByIdAndDelete(id);
+ const deleted = await Brand.findByIdAndDelete(id);
   if (!deleted) throw new AppError("Brand not found", 404);
+  await deleteImage(deleted.logo?.publicId);
 };

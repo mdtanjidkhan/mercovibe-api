@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { objectIdSchema, slugSchema, statusSchema } from "../../utils/zodHelpers.js";
-
+import { imageSchema } from "../../utils/zodHelpers.js";
 const baseSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
   nameBn: z.string().trim().max(80).optional(),
   slug: slugSchema.optional(),
   description: z.string().trim().max(500).optional(),
+  image: imageSchema("category").nullable().optional(),
   parentId: objectIdSchema.nullable().optional(),
   status: statusSchema.optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),

@@ -20,3 +20,11 @@ export const authLimiter = rateLimit({
   message: limitMessage("Too many attempts, please try again after 15 minutes."),
 });
 
+export const uploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limitMessage("Too many uploads, please try again later."),
+});
+

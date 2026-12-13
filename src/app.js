@@ -16,7 +16,7 @@ import { publicBrandRoutes, manageBrandRoutes } from "./modules/brands/brand.rou
 import { manageOfficialStoreRoutes } from "./modules/stores/store.routes.js";
 import { manageInvitationRoutes, publicInvitationRoutes } from "./modules/invitations/invitation.routes.js";
 import { manageProductManagerRoutes } from "./modules/product-managers/pm.routes.js";
-
+import uploadRoutes from "./modules/uploads/upload.routes.js";
 const app = express();
 
 app.use(helmet());
@@ -58,6 +58,7 @@ app.use("/api/manage/brands", manageBrandRoutes);
 app.use("/api/manage/official-store", manageOfficialStoreRoutes);
 app.use("/api/manage/invitations", manageInvitationRoutes);
 app.use("/api/manage/product-managers", manageProductManagerRoutes);
+app.use("/api/uploads", uploadRoutes);
 // token আন্দাজ করার চেষ্টা আটকাতে এখানে rate limit আছে
 app.use("/api/invitations", authLimiter, publicInvitationRoutes);
 

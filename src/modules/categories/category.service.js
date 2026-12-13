@@ -3,7 +3,7 @@ import { AppError } from "../../utils/AppError.js";
 import { slugify } from "../../utils/slugify.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
 import { buildPagination } from "../../utils/pagination.js";
-
+import { deleteImage } from "../uploads/upload.service.js";
 const serialize = (c) => {
   const populated = c.parentId && typeof c.parentId === "object" && "name" in c.parentId;
   return {
@@ -12,6 +12,7 @@ const serialize = (c) => {
     nameBn: c.nameBn,
     slug: c.slug,
     description: c.description,
+    image: c.image?.url ? { url: c.image.url, publicId: c.image.publicId } : null,
     parentId: c.parentId ? String(populated ? c.parentId._id : c.parentId) : null,
     parentName: populated ? c.parentId.name : null,
     status: c.status,
@@ -73,6 +74,7 @@ export const listPublic = async () => {
       nameBn: c.nameBn,
       slug: c.slug,
       parentId: c.parentId ? c.parentId.toString() : null,
+      imageUrl: c.image?.url || null,
     }));
 };
 
@@ -115,9 +117,13 @@ export const update = async (id, data, userId) => {
     }
   }
 
+   const oldImageId = category.image?.publicId;
   category.set(changes);
   category.updatedBy = userId;
   await category.save();
+  if (data.image !== undefined && oldImageId && oldImageId !== data.image?.publicId) {
+    await deleteImage(oldImageId);
+  }
   return getOne(category._id);
 };
 
@@ -127,6 +133,7 @@ export const remove = async (id) => {
     throw new AppError("Delete or move the subcategories first", 409);
   }
   // Task 09 এ এখানে "product আছে কিনা" যাচাই যোগ হবে
-  const deleted = await Category.findByIdAndDelete(id);
+    const deleted = await Category.findByIdAndDelete(id);
   if (!deleted) throw new AppError("Category not found", 404);
+  await deleteImage(deleted.image?.publicId);
 };

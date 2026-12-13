@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { slugSchema, statusSchema } from "../../utils/zodHelpers.js";
-
+import { imageSchema } from "../../utils/zodHelpers.js";
 // শুধু http/https। "javascript:..." এর মতো লিংক আটকানোর জন্য
 const websiteSchema = z
   .string()
@@ -23,6 +23,7 @@ const baseSchema = z.object({
   description: z.string().trim().max(500).optional(),
   website: websiteSchema.optional(),
   status: statusSchema.optional(),
+  logo: imageSchema("brand").nullable().optional(),
 });
 
 export const createBrandSchema = baseSchema;

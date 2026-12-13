@@ -26,6 +26,10 @@ export const errorHandler = (err, req, res, next) => {
       field: e.path,
       message: e.message,
     }));
+    } else if (err.name === "MulterError") {
+    statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    message =
+      err.code === "LIMIT_FILE_SIZE" ? "Image must be 5 MB or smaller" : "Invalid upload request";
   } else if (err instanceof mongoose.Error.CastError) {
     statusCode = 400;
     message = `Invalid ${err.path}`;
