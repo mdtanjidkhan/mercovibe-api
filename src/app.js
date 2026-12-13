@@ -11,6 +11,8 @@ import { auth } from "./modules/auth/auth.js";
 import userRoutes from "./modules/users/user.routes.js";
 import { apiLimiter, authLimiter } from "./middlewares/rateLimiter.js";
 import { notFound, errorHandler } from "./middlewares/errorHandler.js";
+import { publicCategoryRoutes, manageCategoryRoutes } from "./modules/categories/category.routes.js";
+import { publicBrandRoutes, manageBrandRoutes } from "./modules/brands/brand.routes.js";
 
 
 const app = express();
@@ -47,6 +49,10 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/users", userRoutes);
+app.use("/api/categories", publicCategoryRoutes);
+app.use("/api/brands", publicBrandRoutes);
+app.use("/api/manage/categories", manageCategoryRoutes);
+app.use("/api/manage/brands", manageBrandRoutes);
 
 if (env.nodeEnv === "development") {
   app.use("/api/dev", devRoutes);
