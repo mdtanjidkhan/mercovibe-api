@@ -3,6 +3,7 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { MongoClient } from "mongodb";
 import { env } from "../../config/env.js";
 import { sendEmail } from "../../utils/sendEmail.js";
+import { skipVerificationFor } from "../../utils/emailSuppress.js";
 
 export const mongoClient = new MongoClient(env.mongodbUri);
 export const db = mongoClient.db(); // database নাম আসে MONGODB_URI থেকে
@@ -37,11 +38,12 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128,
     requireEmailVerification: true,
-    sendResetPassword: async ({ user, url }) => {
+        sendVerificationEmail: async ({ user, url }) => {
+      if (skipVerificationFor.has(user.email.toLowerCase())) return;
       safeSend({
         to: user.email,
-        subject: "Reset your password",
-        text: `Hi ${user.name},\n\nReset your password using this link:\n${url}\n\nIf you did not request this, ignore this email.`,
+        subject: "Verify your email",
+        text: `Hi ${user.name},\n\nVerify your email using this link:\n${url}`,
       });
     },
   },

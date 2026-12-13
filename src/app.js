@@ -13,7 +13,9 @@ import { apiLimiter, authLimiter } from "./middlewares/rateLimiter.js";
 import { notFound, errorHandler } from "./middlewares/errorHandler.js";
 import { publicCategoryRoutes, manageCategoryRoutes } from "./modules/categories/category.routes.js";
 import { publicBrandRoutes, manageBrandRoutes } from "./modules/brands/brand.routes.js";
-
+import { manageOfficialStoreRoutes } from "./modules/stores/store.routes.js";
+import { manageInvitationRoutes, publicInvitationRoutes } from "./modules/invitations/invitation.routes.js";
+import { manageProductManagerRoutes } from "./modules/product-managers/pm.routes.js";
 
 const app = express();
 
@@ -53,6 +55,11 @@ app.use("/api/categories", publicCategoryRoutes);
 app.use("/api/brands", publicBrandRoutes);
 app.use("/api/manage/categories", manageCategoryRoutes);
 app.use("/api/manage/brands", manageBrandRoutes);
+app.use("/api/manage/official-store", manageOfficialStoreRoutes);
+app.use("/api/manage/invitations", manageInvitationRoutes);
+app.use("/api/manage/product-managers", manageProductManagerRoutes);
+// token আন্দাজ করার চেষ্টা আটকাতে এখানে rate limit আছে
+app.use("/api/invitations", authLimiter, publicInvitationRoutes);
 
 if (env.nodeEnv === "development") {
   app.use("/api/dev", devRoutes);
