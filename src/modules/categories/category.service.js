@@ -4,6 +4,7 @@ import { slugify } from "../../utils/slugify.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
 import { buildPagination } from "../../utils/pagination.js";
 import { deleteImage } from "../uploads/upload.service.js";
+import { Product } from "../products/product.model.js";
 const serialize = (c) => {
   const populated = c.parentId && typeof c.parentId === "object" && "name" in c.parentId;
   return {
@@ -133,6 +134,10 @@ export const remove = async (id) => {
     throw new AppError("Delete or move the subcategories first", 409);
   }
   // Task 09 এ এখানে "product আছে কিনা" যাচাই যোগ হবে
+    const hasProducts = await Product.exists({ categoryId: id });
+  if (hasProducts) {
+    throw new AppError("This category has products. Move or delete them first", 409);
+  }
     const deleted = await Category.findByIdAndDelete(id);
   if (!deleted) throw new AppError("Category not found", 404);
   await deleteImage(deleted.image?.publicId);

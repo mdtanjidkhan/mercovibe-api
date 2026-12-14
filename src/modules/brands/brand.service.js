@@ -4,6 +4,7 @@ import { slugify } from "../../utils/slugify.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
 import { buildPagination } from "../../utils/pagination.js";
 import { deleteImage } from "../uploads/upload.service.js";
+import { Product } from "../products/product.model.js";
 const serialize = (b) => ({
   id: b._id.toString(),
   name: b.name,
@@ -72,6 +73,10 @@ export const update = async (id, data, userId) => {
 
 export const remove = async (id) => {
   // Task 09 এ এখানে "product আছে কিনা" যাচাই যোগ হবে
+    const hasProducts = await Product.exists({ brandId: id });
+  if (hasProducts) {
+    throw new AppError("This brand has products. Move or delete them first", 409);
+  }
  const deleted = await Brand.findByIdAndDelete(id);
   if (!deleted) throw new AppError("Brand not found", 404);
   await deleteImage(deleted.logo?.publicId);
