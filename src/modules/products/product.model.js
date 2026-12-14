@@ -1,6 +1,38 @@
 import mongoose from "mongoose";
 import { imageSubSchema } from "../uploads/image.schema.js";
 
+const variantSchema = new mongoose.Schema({
+  options: {
+    type: [
+      new mongoose.Schema(
+        { name: { type: String, required: true }, value: { type: String, required: true } },
+        { _id: false }
+      ),
+    ],
+    default: [],
+  },
+  sku: { type: String, required: true, uppercase: true, trim: true },
+  priceCents: { type: Number, required: true, min: 1 },
+  discountType: { type: String, enum: ["none", "percent", "fixed"], default: "none" },
+  discountValue: { type: Number, default: 0, min: 0 },
+  salePriceCents: { type: Number, required: true, min: 1 },
+  stock: { type: Number, default: 0, min: 0 },
+  images: { type: [imageSubSchema], default: [] },
+});
+
+const specSchema = new mongoose.Schema(
+  { key: { type: String, required: true }, value: { type: String, required: true } },
+  { _id: false }
+);
+
+const videoSchema = new mongoose.Schema(
+  {
+    provider: { type: String, enum: ["youtube", "vimeo"], required: true },
+    videoId: { type: String, required: true },
+  },
+  { _id: false }
+);
+
 const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 150 },
@@ -14,13 +46,17 @@ const productSchema = new mongoose.Schema(
     sku: { type: String, required: true, unique: true, uppercase: true, trim: true },
     tags: { type: [String], default: [] },
 
-    // সব টাকা cent এ (পূর্ণ সংখ্যা)
+    // সব টাকা cent এ (পূর্ণ সংখ্যা)। Variant থাকলে এগুলো variant থেকে হিসাব হয়
     currency: { type: String, default: "USD" },
     priceCents: { type: Number, required: true, min: 1 },
     discountType: { type: String, enum: ["none", "percent", "fixed"], default: "none" },
     discountValue: { type: Number, default: 0, min: 0 },
     salePriceCents: { type: Number, required: true, min: 1 },
     stock: { type: Number, default: 0, min: 0 },
+
+    variants: { type: [variantSchema], default: [] },
+    specifications: { type: [specSchema], default: [] },
+    video: { type: videoSchema, default: null },
 
     shipping: {
       weightKg: { type: Number, default: null, min: 0 },
@@ -56,5 +92,10 @@ productSchema.index({ ownerType: 1, status: 1, createdAt: -1 });
 productSchema.index({ categoryId: 1 });
 productSchema.index({ brandId: 1 });
 productSchema.index({ storeId: 1 });
+// Variant SKU অনন্য রাখতে। যাদের variant নেই তাদের এই index এ ধরা হয় না
+productSchema.index(
+  { "variants.sku": 1 },
+  { unique: true, partialFilterExpression: { "variants.sku": { $exists: true } } }
+);
 
 export const Product = mongoose.models.Product || mongoose.model("Product", productSchema);
