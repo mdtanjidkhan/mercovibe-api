@@ -18,6 +18,7 @@ import { manageInvitationRoutes, publicInvitationRoutes } from "./modules/invita
 import { manageProductManagerRoutes } from "./modules/product-managers/pm.routes.js";
 import uploadRoutes from "./modules/uploads/upload.routes.js";
 import { manageProductRoutes } from "./modules/products/product.routes.js";
+import storefrontRoutes from "./modules/storefront/storefront.routes.js";
 const app = express();
 
 app.use(helmet());
@@ -54,6 +55,7 @@ app.get("/api/health", (req, res) => {
 app.use("/api/users", userRoutes);
 app.use("/api/categories", publicCategoryRoutes);
 app.use("/api/brands", publicBrandRoutes);
+app.use("/api/storefront", storefrontRoutes);
 app.use("/api/manage/categories", manageCategoryRoutes);
 app.use("/api/manage/brands", manageBrandRoutes);
 app.use("/api/manage/official-store", manageOfficialStoreRoutes);
