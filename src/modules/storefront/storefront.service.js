@@ -1,6 +1,10 @@
 import { Product } from "../products/product.model.js";
 import { Store } from "../stores/store.model.js";
 import { Category } from "../categories/category.model.js";
+import { Brand } from "../brands/brand.model.js";
+import { AppError } from "../../utils/AppError.js";
+import { escapeRegex } from "../../utils/escapeRegex.js";
+import { buildPagination } from "../../utils/pagination.js";
 
 const CARD_LIMIT = 8;
 const STORE_LIMIT = 6;
@@ -20,28 +24,44 @@ const CARD_FIELDS = {
   },
 };
 
-// Category active এবং তার parent ও active, শুধু এমনগুলোর product দেখানো হয়
-const visibleCategoryIds = async () => {
-  const active = await Category.find({ status: "active" }).select("_id parentId").lean();
+const DISCOUNT_RATIO = {
+  $addFields: {
+    discountRatio: {
+      $divide: [{ $subtract: ["$priceCents", "$salePriceCents"] }, "$priceCents"],
+    },
+  },
+};
+
+const SORTS = {
+  newest: { publishedAt: -1, _id: -1 },
+  price_asc: { salePriceCents: 1, _id: 1 },
+  price_desc: { salePriceCents: -1, _id: -1 },
+  discount: { discountRatio: -1, publishedAt: -1, _id: -1 },
+};
+
+// Category active এবং তার parent ও active, শুধু এমনগুলো দেখানো হয়
+const loadVisibleCategories = async () => {
+  const active = await Category.find({ status: "active" })
+    .sort({ sortOrder: 1, name: 1 })
+    .lean();
   const activeIds = new Set(active.map((c) => String(c._id)));
-  return active
-    .filter((c) => !c.parentId || activeIds.has(String(c.parentId)))
-    .map((c) => c._id);
+  return active.filter((c) => !c.parentId || activeIds.has(String(c.parentId)));
 };
 
 const getVisibility = async () => {
-  const [categoryIds, stores] = await Promise.all([
-    visibleCategoryIds(),
+  const [categories, stores] = await Promise.all([
+    loadVisibleCategories(),
     Store.find({ status: "active" })
       .select("name slug description logo ownerType createdAt")
       .lean(),
   ]);
 
   return {
+    categories,
     stores,
     filter: {
       status: "approved",
-      categoryId: { $in: categoryIds },
+      categoryId: { $in: categories.map((c) => c._id) },
       storeId: { $in: stores.map((s) => s._id) },
     },
   };
@@ -77,6 +97,8 @@ const toStore = (s) => ({
   logoUrl: s.logo?.url || null,
 });
 
+// ---------- Homepage ----------
+
 export const getHome = async () => {
   const { stores, filter } = await getVisibility();
   const storeMap = new Map(stores.map((s) => [String(s._id), s]));
@@ -84,13 +106,7 @@ export const getHome = async () => {
   const [deals, newArrivals] = await Promise.all([
     Product.aggregate([
       { $match: { ...filter, $expr: { $lt: ["$salePriceCents", "$priceCents"] } } },
-      {
-        $addFields: {
-          discountRatio: {
-            $divide: [{ $subtract: ["$priceCents", "$salePriceCents"] }, "$priceCents"],
-          },
-        },
-      },
+      DISCOUNT_RATIO,
       { $sort: { discountRatio: -1, publishedAt: -1 } },
       { $limit: CARD_LIMIT },
       CARD_FIELDS,
@@ -117,5 +133,163 @@ export const getHome = async () => {
     deals: deals.map((p) => toCard(p, storeMap)),
     newArrivals: newArrivals.map((p) => toCard(p, storeMap)),
     stores: featuredStores,
+  };
+};
+
+// ---------- Shop / Search / Category / Brand / Store এর product তালিকা ----------
+
+export const listProducts = async (q) => {
+  const { categories, stores, filter: base } = await getVisibility();
+  const storeMap = new Map(stores.map((s) => [String(s._id), s]));
+
+  const empty = {
+    items: [],
+    pagination: buildPagination(q.page, q.limit, 0),
+    facets: { brands: [], priceRange: null },
+  };
+
+  const filter = { ...base };
+
+  if (q.category) {
+    const cat = categories.find((c) => c.slug === q.category);
+    if (!cat) return empty;
+    // Category বাছলে তার Subcategory এর product ও আসে
+    filter.categoryId = {
+      $in: [
+        cat._id,
+        ...categories
+          .filter((c) => String(c.parentId) === String(cat._id))
+          .map((c) => c._id),
+      ],
+    };
+  }
+
+  if (q.store) {
+    const store = stores.find((s) => s.slug === q.store);
+    if (!store) return empty;
+    filter.storeId = store._id;
+  }
+
+  // একাধিক শব্দ হলে সব শব্দ নাম বা tag এ মিলতে হবে
+  const tokens = q.q ? q.q.split(/\s+/).filter(Boolean).slice(0, 5) : [];
+  if (tokens.length) {
+    filter.$and = tokens.map((t) => {
+      const rx = new RegExp(escapeRegex(t), "i");
+      return { $or: [{ name: rx }, { tags: rx }] };
+    });
+  }
+
+  if (q.inStock) filter.stock = { $gt: 0 };
+  if (q.onSale) filter.$expr = { $lt: ["$salePriceCents", "$priceCents"] };
+
+  // দাম: discount এর পরের দাম (Variant থাকলে সবচেয়ে কম variant এর দাম)
+  const priceCond = {};
+  if (q.minPrice !== undefined) priceCond.$gte = q.minPrice;
+  if (q.maxPrice !== undefined) priceCond.$lte = q.maxPrice;
+  const priceFilter = Object.keys(priceCond).length ? { salePriceCents: priceCond } : {};
+
+  let brandFilter = {};
+  if (q.brand.length) {
+    const brands = await Brand.find({ slug: { $in: q.brand }, status: "active" })
+      .select("_id")
+      .lean();
+    brandFilter = { brandId: { $in: brands.map((b) => b._id) } };
+  }
+
+  const listFilter = { ...filter, ...priceFilter, ...brandFilter };
+  const brandFacetFilter = { ...filter, ...priceFilter, brandId: { $ne: null } };
+  const boundsFilter = { ...filter, ...brandFilter };
+
+  const [items, total, brandCounts, bounds] = await Promise.all([
+    Product.aggregate([
+      { $match: listFilter },
+      DISCOUNT_RATIO,
+      { $sort: SORTS[q.sort] },
+      { $skip: (q.page - 1) * q.limit },
+      { $limit: q.limit },
+      CARD_FIELDS,
+    ]),
+    Product.countDocuments(listFilter),
+    // Brand এর তালিকা: Brand filter বাদে বাকি সব filter মেনে
+    Product.aggregate([
+      { $match: brandFacetFilter },
+      { $group: { _id: "$brandId", count: { $sum: 1 } } },
+    ]),
+    // দামের সীমা: দামের filter বাদে বাকি সব মেনে
+    Product.aggregate([
+      { $match: boundsFilter },
+      { $group: { _id: null, min: { $min: "$salePriceCents" }, max: { $max: "$salePriceCents" } } },
+    ]),
+  ]);
+
+  const brandDocs = await Brand.find({
+    _id: { $in: brandCounts.map((b) => b._id) },
+    status: "active",
+  })
+    .select("name slug")
+    .lean();
+  const counts = new Map(brandCounts.map((b) => [String(b._id), b.count]));
+  const brands = brandDocs
+    .map((b) => ({ name: b.name, slug: b.slug, count: counts.get(String(b._id)) || 0 }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return {
+    items: items.map((p) => toCard(p, storeMap)),
+    pagination: buildPagination(q.page, q.limit, total),
+    facets: {
+      brands,
+      priceRange: bounds[0] ? { minCents: bounds[0].min, maxCents: bounds[0].max } : null,
+    },
+  };
+};
+
+// ---------- পেজের শিরোনামের তথ্য ----------
+
+export const getCategory = async (slug) => {
+  const categories = await loadVisibleCategories();
+  const cat = categories.find((c) => c.slug === slug);
+  if (!cat) throw new AppError("Category not found", 404);
+
+  const parent = cat.parentId
+    ? categories.find((c) => String(c._id) === String(cat.parentId))
+    : null;
+  const children = categories.filter((c) => String(c.parentId) === String(cat._id));
+
+  return {
+    id: String(cat._id),
+    name: cat.name,
+    nameBn: cat.nameBn || "",
+    slug: cat.slug,
+    description: cat.description || "",
+    imageUrl: cat.image?.url || null,
+    parent: parent ? { name: parent.name, slug: parent.slug } : null,
+    children: children.map((c) => ({ name: c.name, slug: c.slug })),
+  };
+};
+
+export const getBrand = async (slug) => {
+  const brand = await Brand.findOne({ slug, status: "active" }).lean();
+  if (!brand) throw new AppError("Brand not found", 404);
+  return {
+    id: String(brand._id),
+    name: brand.name,
+    slug: brand.slug,
+    description: brand.description || "",
+    website: brand.website || "",
+    logoUrl: brand.logo?.url || null,
+  };
+};
+
+export const getStore = async (slug) => {
+  const store = await Store.findOne({ slug, status: "active" }).lean();
+  if (!store) throw new AppError("Store not found", 404);
+  return {
+    id: String(store._id),
+    name: store.name,
+    slug: store.slug,
+    description: store.description || "",
+    ownerType: store.ownerType,
+    logoUrl: store.logo?.url || null,
+    bannerUrl: store.banner?.url || null,
   };
 };
