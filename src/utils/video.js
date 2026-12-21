@@ -31,3 +31,22 @@ export const parseVideoUrl = (input) => {
 
   return null;
 };
+
+
+// DB এর { provider, videoId } থেকে দেখানোর লিংক। id আগে থেকেই যাচাই করা, তাই নিরাপদ
+export const videoOut = (v) => {
+  if (!v?.videoId) return null;
+  return v.provider === "youtube"
+    ? {
+        provider: "youtube",
+        videoId: v.videoId,
+        url: `https://www.youtube.com/watch?v=${v.videoId}`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${v.videoId}`,
+      }
+    : {
+        provider: "vimeo",
+        videoId: v.videoId,
+        url: `https://vimeo.com/${v.videoId}`,
+        embedUrl: `https://player.vimeo.com/video/${v.videoId}`,
+      };
+};

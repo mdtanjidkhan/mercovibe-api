@@ -21,3 +21,9 @@ export const brand = asyncHandler(async (req, res) => {
 export const store = asyncHandler(async (req, res) => {
   sendSuccess(res, await service.getStore(req.validated.params.slug));
 });
+
+
+
+export const product = asyncHandler(async (req, res) => {
+  sendSuccess(res, await service.getProductDetail(req.validated.params.slug));
+});

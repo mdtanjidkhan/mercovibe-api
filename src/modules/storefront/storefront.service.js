@@ -5,6 +5,7 @@ import { Brand } from "../brands/brand.model.js";
 import { AppError } from "../../utils/AppError.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
 import { buildPagination } from "../../utils/pagination.js";
+import { videoOut } from "../../utils/video.js";
 
 const CARD_LIMIT = 8;
 const STORE_LIMIT = 6;
@@ -291,5 +292,135 @@ export const getStore = async (slug) => {
     ownerType: store.ownerType,
     logoUrl: store.logo?.url || null,
     bannerUrl: store.banner?.url || null,
+  };
+};
+
+
+
+
+
+
+// ---------- Product Details ----------
+
+const LOW_STOCK = 5;
+const RELATED_LIMIT = 8;
+
+// exact stock সংখ্যা বাইরে যায় না। শুধু ৫ বা কম থাকলে "Only N left"
+const stockInfo = (stock) => ({
+  inStock: stock > 0,
+  left: stock > 0 && stock <= LOW_STOCK ? stock : null,
+});
+
+const percentOff = (price, sale) =>
+  sale < price ? Math.round(((price - sale) / price) * 100) : 0;
+
+export const getProductDetail = async (slug) => {
+  const { categories, stores, filter } = await getVisibility();
+
+  const p = await Product.findOne({ ...filter, slug })
+    .populate({ path: "brandId", select: "name slug status" })
+    .lean();
+  if (!p) throw new AppError("Product not found", 404);
+
+  const category = categories.find((c) => String(c._id) === String(p.categoryId));
+  const parent = category?.parentId
+    ? categories.find((c) => String(c._id) === String(category.parentId))
+    : null;
+  const store = stores.find((s) => String(s._id) === String(p.storeId));
+  const brand =
+    p.brandId && p.brandId.status === "active"
+      ? { name: p.brandId.name, slug: p.brandId.slug }
+      : null;
+
+  const variants = (p.variants || []).map((v) => ({
+    id: String(v._id),
+    options: (v.options || []).map((o) => ({ name: o.name, value: o.value })),
+    priceCents: v.priceCents,
+    salePriceCents: v.salePriceCents,
+    discountPercent: percentOff(v.priceCents, v.salePriceCents),
+    ...stockInfo(v.stock),
+    images: (v.images || []).map((i) => ({ url: i.url })),
+  }));
+
+  // Color: [Black, White, Green], Size: [S, M] এর মতো গোছানো তালিকা
+  const optionGroups = [];
+  for (const v of variants) {
+    for (const o of v.options) {
+      let group = optionGroups.find((g) => g.name === o.name);
+      if (!group) {
+        group = { name: o.name, values: [] };
+        optionGroups.push(group);
+      }
+      if (!group.values.includes(o.value)) group.values.push(o.value);
+    }
+  }
+
+  // Related: নিজের Category আগে, তারপর parent/sibling/child Category
+  const family = new Map([[String(category._id), category._id]]);
+  for (const c of categories) {
+    const pid = c.parentId ? String(c.parentId) : null;
+    if (pid === String(category._id)) family.set(String(c._id), c._id);
+    if (parent && pid === String(parent._id)) family.set(String(c._id), c._id);
+  }
+  if (parent) family.set(String(parent._id), parent._id);
+
+  const storeMap = new Map(stores.map((s) => [String(s._id), s]));
+  const related = await Product.aggregate([
+    {
+      $match: {
+        ...filter,
+        _id: { $ne: p._id },
+        categoryId: { $in: [...family.values()] },
+      },
+    },
+    {
+      $addFields: {
+        sameCategory: { $cond: [{ $eq: ["$categoryId", category._id] }, 1, 0] },
+      },
+    },
+    { $sort: { sameCategory: -1, publishedAt: -1, _id: -1 } },
+    { $limit: RELATED_LIMIT },
+    CARD_FIELDS,
+  ]);
+
+  return {
+    id: String(p._id),
+    name: p.name,
+    slug: p.slug,
+    shortDescription: p.shortDescription || "",
+    description: p.description || "",
+    images: (p.images || []).map((i) => ({ url: i.url })),
+    categoryPath: [
+      ...(parent ? [{ name: parent.name, slug: parent.slug }] : []),
+      { name: category.name, slug: category.slug },
+    ],
+    brand,
+    store: store
+      ? {
+          name: store.name,
+          slug: store.slug,
+          ownerType: store.ownerType,
+          logoUrl: store.logo?.url || null,
+        }
+      : null,
+    currency: p.currency,
+    priceCents: p.priceCents,
+    salePriceCents: p.salePriceCents,
+    discountPercent: percentOff(p.priceCents, p.salePriceCents),
+    ...stockInfo(p.stock),
+    optionGroups,
+    variants,
+    specifications: (p.specifications || []).map((s) => ({ key: s.key, value: s.value })),
+    video: videoOut(p.video),
+    shipping: {
+      handlingDays: p.shipping?.handlingDays ?? 0,
+      weightKg: p.shipping?.weightKg ?? null,
+      lengthCm: p.shipping?.lengthCm ?? null,
+      widthCm: p.shipping?.widthCm ?? null,
+      heightCm: p.shipping?.heightCm ?? null,
+    },
+    seoTitle: p.seoTitle || "",
+    seoDescription: p.seoDescription || "",
+    related: related.map((r) => toCard(r, storeMap)),
   };
 };

@@ -8,6 +8,7 @@ const router = Router();
 
 router.get("/home", controller.home);
 router.get("/products", validate({ query: productListQuerySchema }), controller.products);
+router.get("/products/:slug", validate({ params: slugParamSchema }), controller.product);
 router.get("/categories/:slug", validate({ params: slugParamSchema }), controller.category);
 router.get("/brands/:slug", validate({ params: slugParamSchema }), controller.brand);
 router.get("/stores/:slug", validate({ params: slugParamSchema }), controller.store);
