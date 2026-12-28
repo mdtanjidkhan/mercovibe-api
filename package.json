@@ -9,7 +9,8 @@
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "set-role": "node src/scripts/setRole.js",
-    "seed:catalog": "node src/scripts/seedCatalog.js"
+    "seed:catalog": "node src/scripts/seedCatalog.js",
+    "rates:refresh": "node src/scripts/refreshRates.js"
   },
   "keywords": [],
   "author": "",

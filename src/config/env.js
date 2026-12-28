@@ -1,7 +1,10 @@
+
 import dotenv from "dotenv";
 import { z } from "zod";
 
 dotenv.config();
+
+const optional = (schema) => schema.optional().or(z.literal(""));
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
@@ -18,6 +21,8 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+  EXCHANGE_RATE_URL: optional(z.string().url()),
+  CRON_SECRET: optional(z.string().min(16, "CRON_SECRET must be at least 16 characters")),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -49,4 +54,6 @@ export const env = {
     apiKey: d.CLOUDINARY_API_KEY || "",
     apiSecret: d.CLOUDINARY_API_SECRET || "",
   },
+  exchangeRateUrl: d.EXCHANGE_RATE_URL || "https://open.er-api.com/v6/latest/USD",
+  cronSecret: d.CRON_SECRET || "",
 };
