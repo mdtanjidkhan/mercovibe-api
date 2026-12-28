@@ -49,7 +49,7 @@ const loadVisibleCategories = async () => {
   return active.filter((c) => !c.parentId || activeIds.has(String(c.parentId)));
 };
 
-const getVisibility = async () => {
+export const getVisibility = async () => {
   const [categories, stores] = await Promise.all([
     loadVisibleCategories(),
     Store.find({ status: "active" })

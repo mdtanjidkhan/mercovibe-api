@@ -28,3 +28,11 @@ export const uploadLimiter = rateLimit({
   message: limitMessage("Too many uploads, please try again later."),
 });
 
+export const cartLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  limit: 150,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limitMessage("Too many cart requests, please slow down."),
+});
+

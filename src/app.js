@@ -20,6 +20,7 @@ import uploadRoutes from "./modules/uploads/upload.routes.js";
 import { manageProductRoutes } from "./modules/products/product.routes.js";
 import storefrontRoutes from "./modules/storefront/storefront.routes.js";
 import { publicI18nRoutes, internalRoutes } from "./modules/currencies/currency.routes.js";
+import cartRoutes from "./modules/cart/cart.routes.js";
 const app = express();
 
 app.use(helmet());
@@ -58,6 +59,7 @@ app.use("/api/categories", publicCategoryRoutes);
 app.use("/api/brands", publicBrandRoutes);
 app.use("/api/storefront", storefrontRoutes);
 app.use("/api/i18n", publicI18nRoutes);
+app.use("/api/cart", cartRoutes);
 app.use("/api/internal", authLimiter, internalRoutes);
 app.use("/api/manage/categories", manageCategoryRoutes);
 app.use("/api/manage/brands", manageBrandRoutes);
