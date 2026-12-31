@@ -21,6 +21,7 @@ import { manageProductRoutes } from "./modules/products/product.routes.js";
 import storefrontRoutes from "./modules/storefront/storefront.routes.js";
 import { publicI18nRoutes, internalRoutes } from "./modules/currencies/currency.routes.js";
 import cartRoutes from "./modules/cart/cart.routes.js";
+import { orderRoutes, orderInternalRoutes } from "./modules/orders/order.routes.js";
 const app = express();
 
 app.use(helmet());
@@ -60,7 +61,9 @@ app.use("/api/brands", publicBrandRoutes);
 app.use("/api/storefront", storefrontRoutes);
 app.use("/api/i18n", publicI18nRoutes);
 app.use("/api/cart", cartRoutes);
+app.use("/api/orders", orderRoutes);
 app.use("/api/internal", authLimiter, internalRoutes);
+app.use("/api/internal", authLimiter, orderInternalRoutes);
 app.use("/api/manage/categories", manageCategoryRoutes);
 app.use("/api/manage/brands", manageBrandRoutes);
 app.use("/api/manage/official-store", manageOfficialStoreRoutes);

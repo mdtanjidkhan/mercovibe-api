@@ -36,3 +36,12 @@ export const cartLimiter = rateLimit({
   message: limitMessage("Too many cart requests, please slow down."),
 });
 
+
+export const orderLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limitMessage("Too many orders placed, please try again later."),
+});
+

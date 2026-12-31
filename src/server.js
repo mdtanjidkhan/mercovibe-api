@@ -6,6 +6,7 @@ import {
   ensureDefaultCurrencies,
   refreshRatesIfStale,
 } from "./modules/currencies/currency.service.js";
+import { expireUnpaidOrders } from "./modules/orders/order.service.js";
 
 const start = async () => {
   await connectDB();
@@ -17,8 +18,16 @@ const start = async () => {
     .then((r) => r && console.log("Exchange rates refreshed:", r))
     .catch((e) => console.error("Exchange rate refresh failed:", e.message));
 
-  const server = app.listen(env.port, () => {
+  const server = app.listen(env.port,  () => {
     console.log(`Server running on http://localhost:${env.port}`);
+      if (env.nodeEnv === "development") {
+    const release = () =>
+      expireUnpaidOrders()
+        .then((r) => r.cancelled && console.log(`Released ${r.cancelled} expired order(s)`))
+        .catch((e) => console.error("Order expiry failed:", e.message));
+    release();
+    setInterval(release, 5 * 60 * 1000).unref();
+  }
   });
 
   const shutdown = async (signal) => {

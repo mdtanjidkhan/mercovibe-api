@@ -6,7 +6,7 @@ import { MAX_LINES, MAX_QTY } from "./cart.constants.js";
 const keyOf = (productId, variantId) => `${productId}:${variantId || ""}`;
 
 // একই item বারবার থাকলে সংখ্যা যোগ হয় (সীমার ভিতরে)
-const normalize = (items) => {
+export const normalize = (items) => {
   const map = new Map();
   for (const it of items) {
     const variantId = it.variantId || null;
@@ -24,15 +24,17 @@ const normalize = (items) => {
 const percentOff = (price, sale) =>
   sale < price ? Math.round(((price - sale) / price) * 100) : 0;
 
-// ---------- দাম ও stock যাচাই (Task 13 এর Checkout এও এই কাজ লাগবে) ----------
-
-export const quote = async (rawItems) => {
+// ---------- দাম ও stock যাচাই। Cart পেজ ও Checkout দুটোই এটা ব্যবহার করে ----------
+// session দিলে transaction এর ভিতরে পড়ে
+export const resolveLines = async (rawItems, { session = null } = {}) => {
   const items = normalize(rawItems);
   const { stores, filter } = await getVisibility();
   const storeMap = new Map(stores.map((s) => [String(s._id), s]));
 
   const ids = [...new Set(items.map((i) => i.productId))];
-  const products = await Product.find({ ...filter, _id: { $in: ids } }).lean();
+  const products = await Product.find({ ...filter, _id: { $in: ids } })
+    .session(session)
+    .lean();
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
   const lines = items.map((item) => {
@@ -72,9 +74,12 @@ export const quote = async (rawItems) => {
       maxQuantity: available,
       name: product.name,
       slug: product.slug,
+      sku: source.sku, // শুধু ভিতরে ব্যবহার, বাইরে যায় না (quote এ বাদ পড়ে)
       image: images?.[0]?.url || null,
       options: variant ? variant.options.map((o) => ({ name: o.name, value: o.value })) : [],
-      store: store ? { id: String(store._id), name: store.name, slug: store.slug } : null,
+      store: store
+        ? { id: String(store._id), name: store.name, slug: store.slug, ownerType: store.ownerType }
+        : null,
       unitPriceCents: source.salePriceCents,
       regularUnitPriceCents: source.priceCents,
       discountPercent: percentOff(source.priceCents, source.salePriceCents),
@@ -84,10 +89,20 @@ export const quote = async (rawItems) => {
 
   const payable = lines.filter((l) => l.effectiveQuantity > 0);
   return {
-    currency: "USD",
     lines,
     subtotalCents: payable.reduce((sum, l) => sum + l.lineTotalCents, 0),
     itemCount: payable.reduce((sum, l) => sum + l.effectiveQuantity, 0),
+  };
+};
+
+export const quote = async (rawItems) => {
+  const result = await resolveLines(rawItems);
+  return {
+    currency: "USD",
+    // eslint-disable-next-line no-unused-vars
+    lines: result.lines.map(({ sku, ...publicLine }) => publicLine),
+    subtotalCents: result.subtotalCents,
+    itemCount: result.itemCount,
   };
 };
 
